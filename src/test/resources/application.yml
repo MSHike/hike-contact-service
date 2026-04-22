@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    master:
+      jdbc-url: jdbc:h2:mem:testmaster;MODE=MySQL
+      username: sa
+      password:
+      driver-class-name: org.h2.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: hike-contact-service-test
+contact-service:
+  sync:
+    max-contacts-per-request: 5000
+    batch-size: 500
+    async-threshold: 5000
+  cache:
+    phone-hash-ttl-hours: 2
+    tenant-config-ttl-minutes: 5
+  kafka:
+    topic:
+      user-registered: user-registered
+      contact-events: contact-events

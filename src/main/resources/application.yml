@@ -1,0 +1,129 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: hike-contact-service
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  # ── Master DataSource (connection_config table) ──
+  datasource:
+    master:
+      jdbc-url: jdbc:mysql://${MASTER_DB_HOST:localhost}:${MASTER_DB_PORT:3306}/${MASTER_DB_NAME:hike_master}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      username: ${MASTER_DB_USERNAME:root}
+      password: ${MASTER_DB_PASSWORD:}
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      hikari:
+        pool-name: master-pool
+        maximum-pool-size: 5
+        minimum-idle: 2
+        connection-timeout: 5000
+        idle-timeout: 300000
+        max-lifetime: 600000
+
+  # ── Tenant DataSource defaults (overridden per tenant from connection_config) ──
+  datasource-tenant:
+    hikari:
+      maximum-pool-size: ${TENANT_POOL_MAX:20}
+      minimum-idle: ${TENANT_POOL_MIN:5}
+      connection-timeout: 5000
+      idle-timeout: 300000
+      max-lifetime: 600000
+
+  # ── JPA ──
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        jdbc:
+          batch_size: 500
+        order_inserts: true
+        order_updates: true
+
+  # ── Redis ──
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+
+  # ── SQL init — disabled; we use Flyway exclusively.
+  # Without this, Spring Boot's DataSourceInitializationConfiguration creates
+  # a bean that depends on the @Primary (tenant) datasource, which causes a
+  # circular dependency: masterEMF → dataSourceScriptInit → tenantDS
+  #                       → tenantDataSourceManager → connectionConfigRepo → masterEMF
+  sql:
+    init:
+      mode: never
+
+  # ── Kafka ──
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: hike-contact-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.hike.contact.kafka.event
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        # Default is 60_000 ms — when Kafka is down (local dev without --with-kafka,
+        # or a broker blip), the FIRST send() blocks the HTTP request thread waiting
+        # for cluster metadata. Cap at 2s so the producer fails fast; the send
+        # Future completes exceptionally and we just log + move on.
+        max.block.ms: 2000
+        # Keep request.timeout + delivery.timeout consistent so retries don't
+        # exceed the block budget.
+        request.timeout.ms: 2000
+        delivery.timeout.ms: 5000
+
+# ── Flyway (master DB only; tenant migrations run programmatically) ──
+flyway:
+  enabled: false
+
+# ── App-specific config ──
+contact-service:
+  sync:
+    max-contacts-per-request: 5000
+    batch-size: 500
+    async-threshold: 5000
+  cache:
+    phone-hash-ttl-hours: 2
+    tenant-config-ttl-minutes: 5
+  kafka:
+    topic:
+      user-registered: user-registered
+      contact-events: contact-events
+
+# ── Actuator ──
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+
+# ── OpenAPI ──
+# Leave springdoc on its defaults: spec at /v3/api-docs, UI at /swagger-ui.html.
+# Overriding the api-docs path breaks every generator that assumes the
+# OpenAPI spec (Swagger UI, TS codegen, Postman import) and offers no benefit.
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.hike.contact: INFO
+    org.hibernate.SQL: WARN

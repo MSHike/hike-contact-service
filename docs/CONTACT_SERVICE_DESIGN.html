@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hike Contact Service — Technical Design Document</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2333;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --accent: #58a6ff;
+    --accent2: #7ee787;
+    --accent3: #d2a8ff;
+    --accent4: #ffa657;
+    --accent5: #ff7b72;
+    --accent6: #79c0ff;
+    --code-bg: #0d1117;
+    --table-alt: #1a1f2b;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --red: #f85149;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    font-size: 15px;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    padding: 60px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  .header h1 {
+    font-size: 2.6em;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+    letter-spacing: -0.5px;
+  }
+  .header .subtitle {
+    color: var(--text-muted);
+    font-size: 1.15em;
+    max-width: 600px;
+    margin: 0 auto 20px;
+  }
+  .badge-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 0.82em;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  .badge .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .badge .dot.green { background: var(--green); }
+  .badge .dot.blue { background: var(--accent); }
+  .badge .dot.purple { background: var(--accent3); }
+  .badge .dot.orange { background: var(--accent4); }
+
+  /* ── TOC ── */
+  .toc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 48px;
+  }
+  .toc h2 {
+    font-size: 1.1em;
+    color: var(--accent);
+    margin-bottom: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 600;
+  }
+  .toc ol {
+    list-style: none;
+    counter-reset: toc;
+    columns: 2;
+    column-gap: 32px;
+  }
+  .toc li {
+    counter-increment: toc;
+    padding: 5px 0;
+  }
+  .toc li::before {
+    content: counter(toc, decimal-leading-zero) ".";
+    color: var(--accent);
+    font-weight: 600;
+    margin-right: 8px;
+    font-size: 0.85em;
+  }
+  .toc a {
+    color: var(--text);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .toc a:hover { color: var(--accent); }
+
+  /* ── Sections ── */
+  section {
+    margin-bottom: 56px;
+  }
+  h2 {
+    font-size: 1.65em;
+    font-weight: 700;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text);
+  }
+  h2 .num {
+    color: var(--accent);
+    margin-right: 10px;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 1.2em;
+    font-weight: 600;
+    margin: 28px 0 12px;
+    color: var(--accent2);
+  }
+  h4 {
+    font-size: 1.05em;
+    font-weight: 600;
+    margin: 20px 0 8px;
+    color: var(--accent4);
+  }
+  p, li { color: var(--text); }
+  p { margin-bottom: 14px; }
+  ul, ol { padding-left: 24px; margin-bottom: 14px; }
+  li { margin-bottom: 6px; }
+  strong { color: var(--text); font-weight: 600; }
+  em { color: var(--text-muted); font-style: italic; }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ── Code ── */
+  code {
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    font-size: 0.88em;
+    background: var(--surface2);
+    padding: 2px 7px;
+    border-radius: 4px;
+    color: var(--accent6);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    overflow-x: auto;
+    margin: 16px 0 20px;
+    line-height: 1.5;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.85em;
+    color: var(--text);
+  }
+  .kw { color: var(--accent5); }
+  .str { color: var(--accent2); }
+  .cm { color: var(--text-muted); font-style: italic; }
+  .fn { color: var(--accent3); }
+  .num { color: var(--accent4); }
+  .ann { color: var(--accent4); }
+  .type { color: var(--accent6); }
+
+  /* ── Tables ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 20px;
+    font-size: 0.92em;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border: 1px solid var(--border);
+  }
+  th {
+    background: var(--surface2);
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  tr:nth-child(even) td { background: var(--table-alt); }
+
+  /* ── Diagrams (ASCII) ── */
+  .diagram {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin: 20px 0;
+    overflow-x: auto;
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    font-size: 0.82em;
+    line-height: 1.45;
+    color: var(--accent6);
+    white-space: pre;
+  }
+
+  /* ── Info boxes ── */
+  .info-box {
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 16px 0;
+    border-left: 4px solid;
+  }
+  .info-box.blue   { background: rgba(88,166,255,0.08); border-color: var(--accent); }
+  .info-box.green  { background: rgba(63,185,80,0.08);  border-color: var(--green); }
+  .info-box.yellow { background: rgba(210,153,34,0.08); border-color: var(--yellow); }
+  .info-box.red    { background: rgba(248,81,73,0.08);  border-color: var(--red); }
+  .info-box .label {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.78em;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .info-box.blue .label { color: var(--accent); }
+  .info-box.green .label { color: var(--green); }
+  .info-box.yellow .label { color: var(--yellow); }
+  .info-box.red .label { color: var(--red); }
+
+  /* ── Cards grid ── */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .card h4 {
+    margin-top: 0;
+    color: var(--accent);
+    font-size: 1em;
+  }
+  .card p { font-size: 0.92em; color: var(--text-muted); margin-bottom: 0; }
+
+  /* ── Flow steps ── */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 20px 0;
+  }
+  .flow-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    position: relative;
+    padding-bottom: 24px;
+  }
+  .flow-step:last-child { padding-bottom: 0; }
+  .flow-step::before {
+    content: '';
+    position: absolute;
+    left: 17px;
+    top: 36px;
+    bottom: 0;
+    width: 2px;
+    background: var(--border);
+  }
+  .flow-step:last-child::before { display: none; }
+  .flow-num {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+    font-size: 0.85em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .flow-content { flex: 1; padding-top: 6px; }
+  .flow-content strong { color: var(--text); }
+  .flow-content p { margin-bottom: 4px; font-size: 0.93em; }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    .toc ol { columns: 1; }
+    .card-grid { grid-template-columns: 1fr; }
+    .header h1 { font-size: 1.8em; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- HEADER -->
+<div class="header">
+  <h1>Hike Contact Service</h1>
+  <p class="subtitle">
+    Multi-tenant contact sync and discovery microservice for a messaging platform.
+    Handles contact resolution, bidirectional contact graph management, and real-time
+    contact upgrades on user registration.
+  </p>
+  <div class="badge-row">
+    <span class="badge"><span class="dot green"></span> Java 21 + Virtual Threads</span>
+    <span class="badge"><span class="dot blue"></span> Spring Boot 3.3.4</span>
+    <span class="badge"><span class="dot purple"></span> MySQL 8 (DB-per-tenant)</span>
+    <span class="badge"><span class="dot orange"></span> Redis + Kafka</span>
+  </div>
+</div>
+
+<!-- TOC -->
+<nav class="toc">
+  <h2>Table of Contents</h2>
+  <ol>
+    <li><a href="#overview">System Overview</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#multi-tenancy">Multi-Tenancy Design</a></li>
+    <li><a href="#data-model">Data Model &amp; Schema</a></li>
+    <li><a href="#contact-model">Bidirectional Contact Model</a></li>
+    <li><a href="#bitmask">Bitmask Properties</a></li>
+    <li><a href="#sync-flow">Contact Sync Flow</a></li>
+    <li><a href="#upgrade-flow">Auto-Upgrade Flow</a></li>
+    <li><a href="#api">API Reference</a></li>
+    <li><a href="#caching">Caching Strategy</a></li>
+    <li><a href="#kafka">Kafka Event Architecture</a></li>
+    <li><a href="#project-structure">Project Structure</a></li>
+    <li><a href="#config">Configuration</a></li>
+    <li><a href="#deployment">Deployment &amp; Profiles</a></li>
+    <li><a href="#testing">Testing Strategy</a></li>
+    <li><a href="#decisions">Key Design Decisions</a></li>
+  </ol>
+</nav>
+
+
+<!-- 1. OVERVIEW -->
+<section id="overview">
+  <h2><span class="num">01</span> System Overview</h2>
+
+  <p>
+    The <strong>Hike Contact Service</strong> is a production-grade, multi-tenant microservice that manages
+    the contact graph for a messaging platform. It solves three core problems:
+  </p>
+
+  <div class="card-grid">
+    <div class="card">
+      <h4>Contact Sync</h4>
+      <p>Clients upload hashed phone numbers. The service resolves them to registered user IDs via Redis,
+         creates bidirectional contact pairs, and returns matched contacts with a sync token for incremental updates.</p>
+    </div>
+    <div class="card">
+      <h4>Contact Discovery</h4>
+      <p>Shows users "who added you" &mdash; people who have you in their contacts but you haven't added back.
+         Enables social discovery while respecting blocked/hidden/deleted states.</p>
+    </div>
+    <div class="card">
+      <h4>Auto-Upgrade</h4>
+      <p>When a new user registers, the service automatically converts pending phonebook entries into
+         matched contact pairs and notifies existing users in real-time via Kafka events.</p>
+    </div>
+  </div>
+
+  <h3>Tech Stack</h3>
+  <table>
+    <tr><th>Component</th><th>Technology</th><th>Purpose</th></tr>
+    <tr><td>Language</td><td>Java 21</td><td>Virtual threads for high-concurrency I/O</td></tr>
+    <tr><td>Framework</td><td>Spring Boot 3.3.4</td><td>Web, Data JPA, Data Redis, Kafka, Actuator, Validation</td></tr>
+    <tr><td>Database</td><td>MySQL 8.0.13+</td><td>Database-per-tenant, generated columns, KEY partitioning</td></tr>
+    <tr><td>Cache</td><td>Redis 7</td><td>Phone hash resolution, tenant config cache</td></tr>
+    <tr><td>Messaging</td><td>Apache Kafka</td><td>Event-driven contact upgrades and downstream notifications</td></tr>
+    <tr><td>Migrations</td><td>Flyway</td><td>Master DB at startup; tenant DB on first connection</td></tr>
+    <tr><td>Conn Pool</td><td>HikariCP</td><td>One pool per tenant, idle eviction every 30 min</td></tr>
+    <tr><td>Local Cache</td><td>Caffeine</td><td>L1 in-process cache for hot keys</td></tr>
+    <tr><td>API Docs</td><td>SpringDoc OpenAPI</td><td>Swagger UI at <code>/swagger-ui.html</code></td></tr>
+  </table>
+</section>
+
+
+<!-- 2. ARCHITECTURE -->
+<section id="architecture">
+  <h2><span class="num">02</span> Architecture</h2>
+
+  <div class="diagram">
+                          +----------------------------------+
+                          |      Mobile / Web Clients        |
+                          |  X-Api-Domain: app1.hike.com     |
+                          |  X-User-Id: 12345                |
+                          +--------------+-------------------+
+                                         |  HTTPS
+                          +--------------v-------------------+
+                          |       API Gateway / Nginx         |
+                          |  Rate limiting  -  JWT validation |
+                          +--------------+-------------------+
+                                         |
+          +------------------------------v------------------------------+
+          |                   Hike Contact Service                      |
+          |                                                             |
+          |  +-------------+  +-----------------+  +---------------+   |
+          |  |   Tenant     |  |   Contact        |  |   Kafka       |  |
+          |  |  Interceptor |->|   Controller     |->|   Producer    |  |
+          |  |  (set ctx)   |  |   /v1/contacts/* |  |               |  |
+          |  +------+-------+  +--------+--------+  +-------+-------+  |
+          |         |                   |                    |          |
+          |  +------v-------+  +--------v--------+  +-------v-------+  |
+          |  |  Tenant DS   |  |  ContactSync    |  |  Kafka        |  |
+          |  |  Manager     |  |  Service        |  |  Consumer     |  |
+          |  |  (pool mgmt) |  |  DiscoverSvc    |  |  (user-reg)   |  |
+          |  +------+-------+  |  UpgradeSvc     |  +---------------+  |
+          |         |          +--------+--------+                     |
+          +---------|-------------------|------------------------------+
+                    |                   |
+     +--------------+-------------------+------------------+
+     |              v                   v                   |
+     |  +------------------+  +------------------+         |
+     |  |   Master MySQL   |  |  Tenant MySQL    |         |
+     |  |  connection_     |  |  user_phonebook  |         |
+     |  |  config          |  |  contacts        |         |
+     |  +------------------+  +------------------+         |
+     |                                                      |
+     |  +------------------+  +------------------+         |
+     |  |   Redis          |  |  Apache Kafka    |         |
+     |  |  phone hash      |  |  user-registered |         |
+     |  |  tenant config   |  |  contact-events  |         |
+     |  +------------------+  +------------------+         |
+     +------------------------------------------------------+</div>
+</section>
+
+
+<!-- 3. MULTI-TENANCY -->
+<section id="multi-tenancy">
+  <h2><span class="num">03</span> Multi-Tenancy Design</h2>
+
+  <p>
+    The service uses a <strong>database-per-tenant</strong> architecture. Each tenant (identified by the
+    <code>X-Api-Domain</code> HTTP header) is routed to its own isolated MySQL database. A single master
+    database holds the tenant registry.
+  </p>
+
+  <h3>Request Lifecycle</h3>
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-num">1</div>
+      <div class="flow-content">
+        <strong>TenantInterceptor</strong> extracts <code>X-Api-Domain</code> header from the incoming HTTP request.
+        Rejects with <code>400 Bad Request</code> if missing or blank.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">2</div>
+      <div class="flow-content">
+        <strong>TenantDataSourceManager.ensureDataSource()</strong> checks if a HikariDataSource pool exists
+        for this tenant. If not, loads <code>ConnectionConfig</code> from Redis cache (or MySQL fallback),
+        creates a new HikariCP pool, and runs Flyway tenant migrations.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">3</div>
+      <div class="flow-content">
+        <strong>TenantContext.setTenantId()</strong> stores the tenant domain in a ThreadLocal. This value
+        is read by <code>TenantRoutingDataSource</code> to route JPA operations to the correct database.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">4</div>
+      <div class="flow-content">
+        <strong>Business logic executes</strong> &mdash; all JPA repository calls are transparently routed to the
+        tenant's database via <code>AbstractRoutingDataSource</code>.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">5</div>
+      <div class="flow-content">
+        <strong>TenantContext.clear()</strong> is called in <code>afterCompletion()</code> to prevent
+        ThreadLocal leaks across requests (critical for virtual threads).
+      </div>
+    </div>
+  </div>
+
+  <h3>Connection Pool Management</h3>
+  <p>
+    <code>TenantDataSourceManager</code> maintains a <code>ConcurrentHashMap&lt;String, HikariDataSource&gt;</code>
+    of per-tenant pools. Key behaviors:
+  </p>
+  <ul>
+    <li><strong>Lazy creation</strong> &mdash; pools are created on first request to a tenant</li>
+    <li><strong>Redis-cached config</strong> &mdash; <code>ConnectionConfig</code> is cached at key
+        <code>cfg:{apiDomain}</code> with a 5-minute TTL to avoid master DB lookups</li>
+    <li><strong>Flyway migrations</strong> &mdash; run programmatically when a pool is first created</li>
+    <li><strong>Idle eviction</strong> &mdash; a <code>@Scheduled</code> task runs every 10 minutes to close
+        pools idle for 30+ minutes</li>
+    <li><strong>Admin invalidation</strong> &mdash; <code>POST /admin/cache/invalidate/{domain}</code> deletes
+        the Redis key and closes the pool</li>
+    <li><strong>Graceful shutdown</strong> &mdash; <code>@PreDestroy</code> closes all active pools</li>
+  </ul>
+
+  <div class="info-box yellow">
+    <div class="label">Kafka Consumer Note</div>
+    <p>Kafka consumers don't pass through the HTTP interceptor. The <code>UserRegisteredConsumer</code>
+       manually calls <code>tenantManager.ensureDataSource()</code> and sets/clears <code>TenantContext</code>
+       in a try-finally block.</p>
+  </div>
+</section>
+
+
+<!-- 4. DATA MODEL -->
+<section id="data-model">
+  <h2><span class="num">04</span> Data Model &amp; Schema</h2>
+
+  <h3>Master Database</h3>
+  <p>One shared database holding tenant routing information.</p>
+
+  <h4>connection_config</h4>
+  <pre><code><span class="kw">CREATE TABLE</span> connection_config (
+    api_domain       <span class="type">VARCHAR(255)</span>  <span class="kw">NOT NULL</span>,
+    db_host          <span class="type">VARCHAR(255)</span>  <span class="kw">NOT NULL</span>,
+    db_port          <span class="type">INT</span>           <span class="kw">NOT NULL DEFAULT</span> <span class="num">3306</span>,
+    db_name          <span class="type">VARCHAR(255)</span>  <span class="kw">NOT NULL</span>,
+    db_username      <span class="type">VARCHAR(255)</span>  <span class="kw">NOT NULL</span>,
+    db_password_enc  <span class="type">VARCHAR(512)</span>  <span class="kw">NOT NULL</span>   <span class="cm">-- AES-256 encrypted</span>
+    is_active        <span class="type">TINYINT(1)</span>    <span class="kw">NOT NULL DEFAULT</span> <span class="num">1</span>,
+    created_at       <span class="type">DATETIME(3)</span>   <span class="kw">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>(<span class="num">3</span>),
+    updated_at       <span class="type">DATETIME(3)</span>   <span class="kw">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>(<span class="num">3</span>)
+                                    <span class="kw">ON UPDATE CURRENT_TIMESTAMP</span>(<span class="num">3</span>),
+    <span class="kw">PRIMARY KEY</span> (api_domain)
+);</code></pre>
+
+  <h3>Tenant Database (per-tenant)</h3>
+  <p>Each tenant has its own MySQL database with two tables, both partitioned for scale.</p>
+
+  <h4>user_phonebook</h4>
+  <p>Stores uploaded contact hashes that haven't matched a registered user yet. Used by the
+     auto-upgrade flow when new users register.</p>
+  <pre><code><span class="kw">CREATE TABLE</span> user_phonebook (
+    user_id         <span class="type">BIGINT</span>       <span class="kw">NOT NULL</span>,
+    hashed_phone    <span class="type">CHAR(64)</span>     <span class="kw">NOT NULL</span>,
+    contact_name    <span class="type">VARCHAR(255)</span>,
+    created_at      <span class="type">DATETIME(3)</span>  <span class="kw">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>(<span class="num">3</span>),
+    updated_at      <span class="type">DATETIME(3)</span>  <span class="kw">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>(<span class="num">3</span>)
+                                  <span class="kw">ON UPDATE CURRENT_TIMESTAMP</span>(<span class="num">3</span>),
+    <span class="kw">PRIMARY KEY</span> (user_id, hashed_phone)
+) <span class="kw">PARTITION BY KEY</span> (user_id) <span class="kw">PARTITIONS</span> <span class="num">16</span>;</code></pre>
+
+  <h4>contacts</h4>
+  <p>The bidirectional contact graph. Every matched contact creates two rows: forward and backward.
+     The <code>is_forward</code> column is a MySQL <strong>generated column</strong> derived from the
+     bitmask properties, used in the unique key for ON DUPLICATE KEY UPDATE support.</p>
+  <pre><code><span class="kw">CREATE TABLE</span> contacts (
+    id                  <span class="type">BIGINT</span>          <span class="kw">NOT NULL AUTO_INCREMENT</span>,
+    user_id             <span class="type">BIGINT</span>          <span class="kw">NOT NULL</span>,
+    contact_user_id     <span class="type">BIGINT</span>          <span class="kw">NOT NULL</span>,
+    contact_name        <span class="type">VARCHAR(255)</span>,
+    properties          <span class="type">INT UNSIGNED</span>    <span class="kw">NOT NULL DEFAULT</span> <span class="num">0</span>,
+    is_forward          <span class="type">TINYINT UNSIGNED</span> <span class="kw">GENERATED ALWAYS AS</span> (properties &amp; <span class="num">1</span>) <span class="kw">STORED</span>,
+    created_at          <span class="type">DATETIME(3)</span>     <span class="kw">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>(<span class="num">3</span>),
+    updated_at          <span class="type">DATETIME(3)</span>     <span class="kw">NOT NULL DEFAULT CURRENT_TIMESTAMP</span>(<span class="num">3</span>)
+                                          <span class="kw">ON UPDATE CURRENT_TIMESTAMP</span>(<span class="num">3</span>),
+    <span class="kw">PRIMARY KEY</span> (id),
+    <span class="kw">UNIQUE KEY</span>  uq_contact (user_id, contact_user_id, is_forward),
+    <span class="kw">INDEX</span>       idx_user (user_id),
+    <span class="kw">INDEX</span>       idx_contact_user (contact_user_id, user_id)
+) <span class="kw">PARTITION BY KEY</span> (user_id) <span class="kw">PARTITIONS</span> <span class="num">16</span>;</code></pre>
+
+  <div class="info-box blue">
+    <div class="label">Why Generated Columns?</div>
+    <p>MySQL requires all columns in a unique key to be explicitly stored &mdash; you can't use an expression
+       in a UNIQUE constraint. The <code>is_forward</code> generated column extracts bit 0 from
+       <code>properties</code> as a STORED column, allowing the unique key
+       <code>(user_id, contact_user_id, is_forward)</code> to enforce that each user pair has at most
+       one forward and one backward entry.</p>
+  </div>
+
+  <h3>Entity Relationship</h3>
+  <div class="diagram">
+  +---------------------+         +--------------------------------------+
+  |  connection_config   |         |              contacts                |
+  |  (Master DB)         |         |  (Tenant DB, per-tenant)             |
+  |---------------------+         +--------------------------------------+
+  | PK api_domain       |    +--->| PK id (auto-increment)              |
+  |    db_host           |    |    |    user_id                           |
+  |    db_port           |    |    |    contact_user_id                   |
+  |    db_name           |    |    |    contact_name                      |
+  |    db_username       |    |    |    properties   (bitmask, INT)       |
+  |    db_password_enc   |    |    |    is_forward   (generated: p &amp; 1)   |
+  |    is_active         |    |    |    created_at / updated_at           |
+  |    created_at        |    |    | UK (user_id, contact_user_id,        |
+  |    updated_at        |    |    |     is_forward)                      |
+  +---------------------+    |    +--------------------------------------+
+                              |
+    X-Api-Domain header ------+    +--------------------------------------+
+    routes to tenant DB            |          user_phonebook              |
+                                   |  (Tenant DB, per-tenant)             |
+                                   +--------------------------------------+
+                                   | PK (user_id, hashed_phone)           |
+                                   |    contact_name                      |
+                                   |    created_at / updated_at           |
+                                   +--------------------------------------+</div>
+</section>
+
+
+<!-- 5. CONTACT MODEL -->
+<section id="contact-model">
+  <h2><span class="num">05</span> Bidirectional Contact Model</h2>
+
+  <p>
+    Every matched contact produces <strong>two rows</strong> in the <code>contacts</code> table &mdash;
+    a <strong>forward entry</strong> and a <strong>backward entry</strong>. This enables efficient
+    queries in both directions without joins.
+  </p>
+
+  <h3>Example: User A (ID=100) adds User B (ID=200)</h3>
+  <table>
+    <tr><th>Row</th><th>user_id</th><th>contact_user_id</th><th>properties</th><th>is_forward</th><th>Meaning</th></tr>
+    <tr>
+      <td>Forward</td>
+      <td><code>100</code></td>
+      <td><code>200</code></td>
+      <td><code>7</code> (FORWARD_MATCHED)</td>
+      <td><code>1</code></td>
+      <td>A added B to contacts</td>
+    </tr>
+    <tr>
+      <td>Backward</td>
+      <td><code>200</code></td>
+      <td><code>100</code></td>
+      <td><code>2</code> (BACKWARD_MATCHED)</td>
+      <td><code>0</code></td>
+      <td>B is known by A</td>
+    </tr>
+  </table>
+
+  <h3>Why Bidirectional?</h3>
+  <ul>
+    <li><strong>Forward query</strong>: "Show me my contacts" &rarr; <code>WHERE user_id = A AND is_forward = 1</code></li>
+    <li><strong>Backward query</strong>: "Who has me in their contacts?" &rarr; <code>WHERE user_id = B AND is_forward = 0</code></li>
+    <li><strong>No joins needed</strong> &mdash; both directions are indexed under the queried user's ID, making them partition-friendly</li>
+    <li><strong>Discovery</strong>: backward entries that don't have a matching forward entry = "people who added you"</li>
+  </ul>
+
+  <h3>Composite Bitmask Values</h3>
+  <table>
+    <tr><th>Constant</th><th>Value</th><th>Bits Set</th><th>Usage</th></tr>
+    <tr><td><code>FORWARD_MATCHED</code></td><td><code>7</code></td><td>IS_FORWARD | IS_CHAT_USER | IS_SYNCED</td><td>Forward entry for a matched, synced contact</td></tr>
+    <tr><td><code>BACKWARD_MATCHED</code></td><td><code>2</code></td><td>IS_CHAT_USER</td><td>Backward entry (no IS_FORWARD bit)</td></tr>
+  </table>
+</section>
+
+
+<!-- 6. BITMASK -->
+<section id="bitmask">
+  <h2><span class="num">06</span> Bitmask Properties</h2>
+
+  <p>
+    The <code>contacts.properties</code> column is a single <code>INT UNSIGNED</code> that stores
+    up to 32 boolean flags using bitwise operations. This avoids 32 separate boolean columns and
+    allows atomic multi-flag updates.
+  </p>
+
+  <table>
+    <tr><th>Bit</th><th>Constant</th><th>Value</th><th>Description</th></tr>
+    <tr><td>0</td><td><code>IS_FORWARD</code></td><td>1</td><td>Forward contact entry (user added this contact)</td></tr>
+    <tr><td>1</td><td><code>IS_CHAT_USER</code></td><td>2</td><td>Contact is a registered app user</td></tr>
+    <tr><td>2</td><td><code>IS_SYNCED</code></td><td>4</td><td>Synced from phone's contact list</td></tr>
+    <tr><td>3</td><td><code>IS_MUTED</code></td><td>8</td><td>Muted conversation</td></tr>
+    <tr><td>4</td><td><code>IS_BLOCKED</code></td><td>16</td><td>Blocked by user</td></tr>
+    <tr><td>5</td><td><code>IS_ADMIN_BLOCKED</code></td><td>32</td><td>Blocked by admin</td></tr>
+    <tr><td>6</td><td><code>IS_FAVOURITE</code></td><td>64</td><td>Favourited contact</td></tr>
+    <tr><td>7</td><td><code>IS_ARCHIVED</code></td><td>128</td><td>Archived conversation</td></tr>
+    <tr><td>8</td><td><code>SEEN_RECEIPT</code></td><td>256</td><td>Read receipts enabled</td></tr>
+    <tr><td>9</td><td><code>HIDE_PROFILE</code></td><td>512</td><td>Hidden profile from this contact</td></tr>
+    <tr><td>10</td><td><code>IS_DELETED</code></td><td>1024</td><td>Soft-deleted contact</td></tr>
+    <tr><td>11</td><td><code>NOTIFICATION_MUTED</code></td><td>2048</td><td>Notifications muted</td></tr>
+    <tr><td>12</td><td><code>IS_VERIFIED</code></td><td>4096</td><td>Verified contact</td></tr>
+    <tr><td>13</td><td><code>PIN_TO_TOP</code></td><td>8192</td><td>Pinned to top of contact list</td></tr>
+    <tr><td>31</td><td><code>IS_ENTERPRISE</code></td><td>2<sup>31</sup></td><td>Enterprise/business account</td></tr>
+  </table>
+
+  <h3>Utility Methods (ContactProperties.java)</h3>
+  <pre><code><span class="cm">// Check if a bit is set</span>
+<span class="type">boolean</span> isForward = ContactProperties.<span class="fn">has</span>(props, ContactProperties.IS_FORWARD);
+
+<span class="cm">// Set a bit</span>
+<span class="type">int</span> updated = ContactProperties.<span class="fn">set</span>(props, ContactProperties.IS_DELETED);
+
+<span class="cm">// Clear a bit</span>
+<span class="type">int</span> restored = ContactProperties.<span class="fn">clear</span>(props, ContactProperties.IS_DELETED);
+
+<span class="cm">// Check if any bits in a mask are set</span>
+<span class="type">boolean</span> blocked = ContactProperties.<span class="fn">hasAny</span>(props, IS_BLOCKED | IS_ADMIN_BLOCKED);
+
+<span class="cm">// Check that none of the given bits are set</span>
+<span class="type">boolean</span> clean = ContactProperties.<span class="fn">hasNone</span>(props, IS_BLOCKED, IS_DELETED, HIDE_PROFILE);</code></pre>
+
+  <h3>SQL Bitwise Operations</h3>
+  <pre><code><span class="cm">-- Soft-delete: set IS_DELETED bit via OR</span>
+<span class="kw">UPDATE</span> contacts <span class="kw">SET</span> properties = properties | <span class="num">1024</span>
+<span class="kw">WHERE</span> user_id = :userId <span class="kw">AND</span> is_forward = <span class="num">1</span>;
+
+<span class="cm">-- Query excluding deleted + blocked + hidden contacts</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> contacts
+<span class="kw">WHERE</span> user_id = :userId <span class="kw">AND</span> is_forward = <span class="num">0</span>
+  <span class="kw">AND</span> (properties &amp; <span class="num">1552</span>) = <span class="num">0</span>;  <span class="cm">-- 1552 = HIDE_PROFILE | IS_BLOCKED | IS_DELETED</span></code></pre>
+</section>
+
+
+<!-- 7. SYNC FLOW -->
+<section id="sync-flow">
+  <h2><span class="num">07</span> Contact Sync Flow</h2>
+
+  <p>The primary operation: client uploads hashed phone numbers, service resolves and creates contact pairs.</p>
+
+  <div class="diagram">
+  Client               Controller         SyncService        HashCache         Redis       MySQL
+    |                       |                   |                 |               |            |
+    |  POST /v1/contacts/   |                   |                 |               |            |
+    |  sync                 |                   |                 |               |            |
+    |  [hash1, hash2]       |                   |                 |               |            |
+    |---------------------->|                   |                 |               |            |
+    |                       | syncContacts()    |                 |               |            |
+    |                       |------------------>|                 |               |            |
+    |                       |                   | resolveHashes() |               |            |
+    |                       |                   |---------------->|               |            |
+    |                       |                   |                 |  MGET keys    |            |
+    |                       |                   |                 |-------------->|            |
+    |                       |                   |                 | {hash1->200}  |            |
+    |                       |                   |                 |<--------------|            |
+    |                       |                   |  resolved map   |               |            |
+    |                       |                   |<----------------|               |            |
+    |                       |                   |                                 |            |
+    |                       |                   |  MATCHED hash1 -> userId 200:   |            |
+    |                       |                   |  upsertContact(100,200,FORWARD) |            |
+    |                       |                   |---------------------------------------------->|
+    |                       |                   |  upsertContact(200,100,BACKWARD)|            |
+    |                       |                   |---------------------------------------------->|
+    |                       |                   |                                 |            |
+    |                       |                   |  UNMATCHED hash2:               |            |
+    |                       |                   |  upsertPhonebook(100, hash2)    |            |
+    |                       |                   |---------------------------------------------->|
+    |                       |                   |                                 |            |
+    |                       |                   |  publish CONTACT_ADDED -------> Kafka        |
+    |                       |                   |                                 |            |
+    |  {matched:[userId:200]|                   |                 |               |            |
+    |   unmatchedCount: 1,  |<------------------|                 |               |            |
+    |   syncToken: "..."}   |                   |                 |               |            |
+    |<----------------------|                   |                 |               |            |</div>
+
+  <h3>Key Behaviors</h3>
+  <ul>
+    <li><strong>Self-contact skip</strong> &mdash; if the resolved userId equals the requesting userId, the contact is silently skipped</li>
+    <li><strong>Batch processing</strong> &mdash; contacts are processed in batches of 500 (configurable via <code>contact-service.sync.batch-size</code>)</li>
+    <li><strong>Upsert semantics</strong> &mdash; uses MySQL <code>ON DUPLICATE KEY UPDATE</code> to handle re-syncs gracefully</li>
+    <li><strong>isNew detection</strong> &mdash; compares against existing forward contacts to determine which matches are new</li>
+    <li><strong>Sync token</strong> &mdash; base64-encoded epoch milliseconds from <code>Instant.now()</code>; clients pass it back to <code>GET /updates</code> for incremental sync</li>
+  </ul>
+
+  <h3>Incremental Updates</h3>
+  <p><code>GET /v1/contacts/updates?since={syncToken}</code> returns contacts added or removed since the token:</p>
+  <pre><code><span class="cm">// Decode token to Instant, then query:</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> contacts
+<span class="kw">WHERE</span> user_id = :userId <span class="kw">AND</span> updated_at &gt; :since;
+
+<span class="cm">// Classify in application layer:</span>
+<span class="cm">// IS_DELETED bit set   -> removed list</span>
+<span class="cm">// IS_DELETED bit unset -> added list</span></code></pre>
+</section>
+
+
+<!-- 8. UPGRADE FLOW -->
+<section id="upgrade-flow">
+  <h2><span class="num">08</span> Auto-Upgrade Flow</h2>
+
+  <p>When a new user registers, contacts who previously synced their phone number are automatically matched.</p>
+
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-num">1</div>
+      <div class="flow-content">
+        <strong>Auth service publishes <code>UserRegisteredEvent</code></strong> to the <code>user-registered</code>
+        Kafka topic with <code>{apiDomain, userId, hashedPhone}</code>.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">2</div>
+      <div class="flow-content">
+        <strong>UserRegisteredConsumer</strong> receives the event, sets the tenant context
+        (manually &mdash; no interceptor for Kafka), and delegates to <code>ContactUpgradeService</code>.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">3</div>
+      <div class="flow-content">
+        <strong>Cache the phone hash</strong> in Redis: <code>{apiDomain}:phone:{hash} &rarr; userId</code>
+        with a 2-hour TTL. Future sync requests will now resolve this number.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">4</div>
+      <div class="flow-content">
+        <strong>Query <code>user_phonebook</code></strong> for all rows with this <code>hashed_phone</code>.
+        Each row represents an existing user who uploaded this number but it didn't match at sync time.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">5</div>
+      <div class="flow-content">
+        <strong>Create matched pairs</strong> for each phonebook entry &mdash; one forward row (existing user &rarr; new user)
+        and one backward row (new user &rarr; existing user), using <code>ON DUPLICATE KEY UPDATE</code>.
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">6</div>
+      <div class="flow-content">
+        <strong>Publish <code>CONTACT_UPGRADED</code> events</strong> to the <code>contact-events</code>
+        Kafka topic for each upgraded pair. Downstream services can push real-time notifications.
+      </div>
+    </div>
+  </div>
+
+  <div class="info-box green">
+    <div class="label">Why user_phonebook exists</div>
+    <p>Without the phonebook table, the auto-upgrade flow would have no way to know which existing users
+       had a particular phone number in their contacts. The phonebook acts as a "pending matches" queue
+       that gets drained when new users register.</p>
+  </div>
+</section>
+
+
+<!-- 9. API -->
+<section id="api">
+  <h2><span class="num">09</span> API Reference</h2>
+
+  <h3>Required Headers</h3>
+  <table>
+    <tr><th>Header</th><th>Required</th><th>Description</th></tr>
+    <tr><td><code>X-Api-Domain</code></td><td>All endpoints</td><td>Tenant identifier &mdash; routes to the correct database</td></tr>
+    <tr><td><code>X-User-Id</code></td><td>Most endpoints</td><td>Authenticated user ID (set by upstream auth gateway)</td></tr>
+  </table>
+
+  <h3>Endpoints</h3>
+  <table>
+    <tr><th>Method</th><th>Path</th><th>Description</th><th>Response</th></tr>
+    <tr>
+      <td><code>GET</code></td>
+      <td><code>/v1/contacts?page&amp;size</code></td>
+      <td>Get my contacts &mdash; paginated list of active forward contacts</td>
+      <td><code>200</code> with contacts page + sync token</td>
+    </tr>
+    <tr>
+      <td><code>POST</code></td>
+      <td><code>/v1/contacts</code></td>
+      <td>Add a single contact &mdash; resolves hash, creates forward+backward pair or saves to phonebook</td>
+      <td><code>201</code> with match status + sync token</td>
+    </tr>
+    <tr>
+      <td><code>DELETE</code></td>
+      <td><code>/v1/contacts?contactUserId={id}</code></td>
+      <td>Remove one contact &mdash; soft-deletes the caller's forward row (backward row preserved)</td>
+      <td><code>204</code> or <code>404</code></td>
+    </tr>
+    <tr>
+      <td><code>GET</code></td>
+      <td><code>/v1/contacts/reverse?page&amp;size</code></td>
+      <td>Reverse lookup &mdash; users who added me, with mutual flag</td>
+      <td><code>200</code> with reverse contacts page</td>
+    </tr>
+    <tr>
+      <td><code>POST</code></td>
+      <td><code>/v1/contacts/sync</code></td>
+      <td>Bulk sync &mdash; resolve hashes, create matched pairs, save unmatched to phonebook</td>
+      <td><code>200</code> with matched list + sync token</td>
+    </tr>
+    <tr>
+      <td><code>GET</code></td>
+      <td><code>/v1/contacts/updates?since={token}</code></td>
+      <td>Incremental updates since last sync token</td>
+      <td><code>200</code> with added/removed lists + new token</td>
+    </tr>
+    <tr>
+      <td><code>POST</code></td>
+      <td><code>/v1/contacts/resolve</code></td>
+      <td>Resolve hashed phone numbers to user IDs via Redis</td>
+      <td><code>200</code> with resolved phone list</td>
+    </tr>
+    <tr>
+      <td><code>GET</code></td>
+      <td><code>/v1/contacts/discover</code></td>
+      <td>Contact suggestions &mdash; people who added you but you haven't added back</td>
+      <td><code>200</code> with suggestion list</td>
+    </tr>
+    <tr>
+      <td><code>POST</code></td>
+      <td><code>/v1/contacts/upload</code></td>
+      <td>Upload contacts &mdash; sync if below threshold, async (202) if above</td>
+      <td><code>200</code> or <code>202</code></td>
+    </tr>
+    <tr>
+      <td><code>DELETE</code></td>
+      <td><code>/v1/contacts/sync</code></td>
+      <td>Soft-delete all forward contacts for the user</td>
+      <td><code>204</code> No Content</td>
+    </tr>
+    <tr>
+      <td><code>POST</code></td>
+      <td><code>/admin/cache/invalidate/{domain}</code></td>
+      <td>Invalidate tenant config cache and close connection pool</td>
+      <td><code>200</code></td>
+    </tr>
+  </table>
+
+  <h3>POST /v1/contacts/sync &mdash; Request</h3>
+  <pre><code>{
+  <span class="str">"contacts"</span>: [
+    { <span class="str">"hashedPhone"</span>: <span class="str">"a1b2c3...sha256..."</span>, <span class="str">"name"</span>: <span class="str">"Alice"</span> },
+    { <span class="str">"hashedPhone"</span>: <span class="str">"d4e5f6...sha256..."</span>, <span class="str">"name"</span>: <span class="str">"Bob"</span> }
+  ],
+  <span class="str">"syncToken"</span>: <span class="str">"MTcwMDAwMDAwMDAwMA=="</span>  <span class="cm">// optional, from previous sync</span>
+}</code></pre>
+
+  <h3>POST /v1/contacts/sync &mdash; Response</h3>
+  <pre><code>{
+  <span class="str">"matched"</span>: [
+    { <span class="str">"userId"</span>: <span class="num">200</span>, <span class="str">"name"</span>: <span class="str">"Alice"</span>, <span class="str">"isNew"</span>: <span class="kw">true</span> }
+  ],
+  <span class="str">"unmatchedCount"</span>: <span class="num">1</span>,
+  <span class="str">"syncToken"</span>: <span class="str">"MTcwMDAwMTAwMDAwMA=="</span>
+}</code></pre>
+
+  <h3>GET /v1/contacts/updates &mdash; Response</h3>
+  <pre><code>{
+  <span class="str">"added"</span>: [
+    { <span class="str">"userId"</span>: <span class="num">300</span>, <span class="str">"name"</span>: <span class="str">"Charlie"</span> }
+  ],
+  <span class="str">"removed"</span>: [
+    { <span class="str">"userId"</span>: <span class="num">150</span>, <span class="str">"name"</span>: <span class="str">"Dave"</span> }
+  ],
+  <span class="str">"syncToken"</span>: <span class="str">"MTcwMDAwMjAwMDAwMA=="</span>
+}</code></pre>
+
+  <h3>GET /v1/contacts/discover &mdash; Response</h3>
+  <pre><code>{
+  <span class="str">"suggestions"</span>: [
+    { <span class="str">"userId"</span>: <span class="num">400</span>, <span class="str">"reason"</span>: <span class="str">"ADDED_YOU"</span> }
+  ]
+}</code></pre>
+
+  <h3>GET /v1/contacts &mdash; Response</h3>
+  <p>Paginated list of the caller's active forward contacts. Ordered by <code>name</code> (nulls last), then <code>contactUserId</code> for stable pagination. Page size is clamped to <code>[1, 500]</code>; default is <code>100</code>.</p>
+  <pre><code>GET /v1/contacts?page=0&amp;size=100
+X-User-Id: 100
+X-Api-Domain: local.hike.com
+
+{
+  <span class="str">"contacts"</span>: [
+    {
+      <span class="str">"userId"</span>: <span class="num">200</span>,
+      <span class="str">"name"</span>: <span class="str">"Alice"</span>,
+      <span class="str">"favourite"</span>: <span class="kw">false</span>,
+      <span class="str">"muted"</span>: <span class="kw">false</span>,
+      <span class="str">"blocked"</span>: <span class="kw">false</span>
+    },
+    {
+      <span class="str">"userId"</span>: <span class="num">201</span>,
+      <span class="str">"name"</span>: <span class="str">"Bob"</span>,
+      <span class="str">"favourite"</span>: <span class="kw">true</span>,
+      <span class="str">"muted"</span>: <span class="kw">false</span>,
+      <span class="str">"blocked"</span>: <span class="kw">false</span>
+    }
+  ],
+  <span class="str">"page"</span>: <span class="num">0</span>,
+  <span class="str">"size"</span>: <span class="num">100</span>,
+  <span class="str">"total"</span>: <span class="num">247</span>,
+  <span class="str">"syncToken"</span>: <span class="str">"MTcwMDAwMjAwMDAwMA=="</span>
+}</code></pre>
+
+  <h3>POST /v1/contacts &mdash; Request / Response</h3>
+  <p>Adds a single contact. Same resolution pipeline as bulk sync: if the hash resolves to a registered user, a forward+backward pair is upserted and a <code>CONTACT_ADDED</code> Kafka event is emitted; otherwise the entry is stashed in the phonebook for future auto-upgrade. Idempotent &mdash; re-adding an existing contact is safe and does not re-emit an event.</p>
+  <pre><code>POST /v1/contacts
+X-User-Id: 100
+X-Api-Domain: local.hike.com
+
+{
+  <span class="str">"hashedPhone"</span>: <span class="str">"a1b2c3...sha256..."</span>,
+  <span class="str">"name"</span>: <span class="str">"Alice"</span>
+}
+
+<span class="cm">// 201 Created — matched</span>
+{
+  <span class="str">"matched"</span>: <span class="kw">true</span>,
+  <span class="str">"contactUserId"</span>: <span class="num">200</span>,
+  <span class="str">"name"</span>: <span class="str">"Alice"</span>,
+  <span class="str">"syncToken"</span>: <span class="str">"MTcwMDAwMjAwMDAwMA=="</span>
+}
+
+<span class="cm">// 201 Created — unmatched (stored in phonebook, will auto-upgrade on future USER_REGISTERED event)</span>
+{
+  <span class="str">"matched"</span>: <span class="kw">false</span>,
+  <span class="str">"contactUserId"</span>: <span class="kw">null</span>,
+  <span class="str">"name"</span>: <span class="str">"Alice"</span>,
+  <span class="str">"syncToken"</span>: <span class="str">"MTcwMDAwMjAwMDAwMA=="</span>
+}</code></pre>
+
+  <h3>DELETE /v1/contacts &mdash; Request / Response</h3>
+  <p>Soft-deletes the caller's forward row only; the other user's backward row is preserved so the relationship still shows up in their discover / reverse feed. Emits <code>CONTACT_REMOVED</code> Kafka event on success. Self-adds are silently rejected at add time.</p>
+  <pre><code>DELETE /v1/contacts?contactUserId=200
+X-User-Id: 100
+X-Api-Domain: local.hike.com
+
+<span class="cm">// 204 No Content  — row soft-deleted</span>
+<span class="cm">// 404 Not Found   — caller had no active forward contact with that userId</span></code></pre>
+
+  <h3>GET /v1/contacts/reverse &mdash; Response</h3>
+  <p>Returns users who have added the caller as a forward contact (i.e. the caller's backward rows), excluding entries the caller has hidden, blocked, or deleted on their own side. Each entry flags whether the relationship is <code>mutual</code> (the caller has also added the other user). Ordered by <code>updatedAt DESC</code> so recent "add-backs" surface first.</p>
+  <pre><code>GET /v1/contacts/reverse?page=0&amp;size=100
+X-User-Id: 100
+X-Api-Domain: local.hike.com
+
+{
+  <span class="str">"contacts"</span>: [
+    {
+      <span class="str">"userId"</span>: <span class="num">301</span>,
+      <span class="str">"mutual"</span>: <span class="kw">false</span>,
+      <span class="str">"addedAt"</span>: <span class="str">"2026-04-18T09:12:44.123Z"</span>
+    },
+    {
+      <span class="str">"userId"</span>: <span class="num">302</span>,
+      <span class="str">"mutual"</span>: <span class="kw">true</span>,
+      <span class="str">"addedAt"</span>: <span class="str">"2026-04-17T22:30:01.003Z"</span>
+    }
+  ],
+  <span class="str">"page"</span>: <span class="num">0</span>,
+  <span class="str">"size"</span>: <span class="num">100</span>,
+  <span class="str">"total"</span>: <span class="num">58</span>
+}</code></pre>
+
+  <h3>Validation Rules</h3>
+  <ul>
+    <li><code>contacts</code> list (bulk sync / upload): must not be empty, max 5,000 items</li>
+    <li><code>hashedPhone</code>: required, non-blank</li>
+    <li><code>name</code>: optional, max 255 characters</li>
+    <li><code>X-User-Id</code> header: required (returns <code>400</code> if missing)</li>
+    <li><code>X-Api-Domain</code> header: required (returns <code>400</code> if missing)</li>
+    <li><code>page</code>: negative values clamped to <code>0</code></li>
+    <li><code>size</code> (list / reverse): clamped to <code>[1, 500]</code>; default <code>100</code></li>
+    <li><code>contactUserId</code> (DELETE): required query parameter</li>
+  </ul>
+
+  <h3>Error Response Format</h3>
+  <pre><code>{
+  <span class="str">"status"</span>: <span class="num">400</span>,
+  <span class="str">"error"</span>: <span class="str">"Bad Request"</span>,
+  <span class="str">"message"</span>: <span class="str">"contacts: must not be empty"</span>,
+  <span class="str">"timestamp"</span>: <span class="str">"2024-10-15T10:30:00Z"</span>
+}</code></pre>
+</section>
+
+
+<!-- 10. CACHING -->
+<section id="caching">
+  <h2><span class="num">10</span> Caching Strategy</h2>
+
+  <div class="diagram">
+  +--------------------------------------------------------------+
+  |                      Caching Layers                          |
+  |                                                              |
+  |  +--------------+      +--------------+     +--------------+ |
+  |  |   Caffeine    | miss |    Redis      |miss |    MySQL     | |
+  |  |   (L1 local)  |----->|   (L2 dist)  |---->|  (source)    | |
+  |  |   TTL: 1 min  |      |   TTL: 5 min |     |              | |
+  |  |   Max: 1000   |      |              |     |              | |
+  |  +--------------+      +--------------+     +--------------+ |
+  |         ^                                                    |
+  |         |  Tenant config only                                |
+  +---------|----------------------------------------------------+
+            |
+            |  Phone hashes use Redis only (no local cache)</div>
+
+  <h3>Cache Keys</h3>
+  <table>
+    <tr><th>Key Pattern</th><th>Value</th><th>TTL</th><th>Written By</th></tr>
+    <tr>
+      <td><code>cfg:{apiDomain}</code></td>
+      <td>JSON-serialized <code>ConnectionConfig</code></td>
+      <td>5 minutes</td>
+      <td><code>TenantDataSourceManager</code> on cache miss</td>
+    </tr>
+    <tr>
+      <td><code>{apiDomain}:phone:{hash}</code></td>
+      <td>User ID (as string)</td>
+      <td>2 hours</td>
+      <td><code>ContactUpgradeService</code> on USER_REGISTERED event</td>
+    </tr>
+  </table>
+
+  <h3>Phone Hash Resolution</h3>
+  <p>
+    <code>PhoneHashCacheService.resolveHashes()</code> uses Redis <code>MGET</code> for batch resolution &mdash;
+    a single round-trip resolves all phone hashes in one request. This is critical for performance when
+    syncing thousands of contacts.
+  </p>
+  <ul>
+    <li><strong>Cache population</strong>: when a user registers, their <code>hashedPhone &rarr; userId</code> mapping is cached</li>
+    <li><strong>Cache miss</strong>: returns no match (the phone number belongs to an unregistered user)</li>
+    <li><strong>Graceful degradation</strong>: if Redis is unavailable, returns an empty map (no contacts matched)
+        rather than failing the request</li>
+  </ul>
+</section>
+
+
+<!-- 11. KAFKA -->
+<section id="kafka">
+  <h2><span class="num">11</span> Kafka Event Architecture</h2>
+
+  <h3>Topics</h3>
+  <table>
+    <tr><th>Topic</th><th>Direction</th><th>Partitions</th><th>Purpose</th></tr>
+    <tr>
+      <td><code>user-registered</code></td>
+      <td>Consumed</td>
+      <td>6</td>
+      <td>Triggers auto-upgrade when new users register</td>
+    </tr>
+    <tr>
+      <td><code>contact-events</code></td>
+      <td>Produced</td>
+      <td>6</td>
+      <td>Notifies downstream services of contact changes</td>
+    </tr>
+  </table>
+
+  <h3>Event: UserRegisteredEvent (consumed)</h3>
+  <pre><code>{
+  <span class="str">"apiDomain"</span>: <span class="str">"app1.hike.com"</span>,
+  <span class="str">"userId"</span>: <span class="num">300</span>,
+  <span class="str">"hashedPhone"</span>: <span class="str">"a1b2c3d4e5f6..."</span>
+}</code></pre>
+
+  <h3>Event: ContactEvent (produced)</h3>
+  <pre><code>{
+  <span class="str">"apiDomain"</span>: <span class="str">"app1.hike.com"</span>,
+  <span class="str">"type"</span>: <span class="str">"CONTACT_ADDED"</span>,       <span class="cm">// CONTACT_ADDED | CONTACT_REMOVED | CONTACT_UPGRADED</span>
+  <span class="str">"userId"</span>: <span class="num">100</span>,
+  <span class="str">"contactUserId"</span>: <span class="num">200</span>,
+  <span class="str">"properties"</span>: <span class="num">7</span>,
+  <span class="str">"timestamp"</span>: <span class="str">"2024-10-15T10:30:00Z"</span>
+}</code></pre>
+
+  <h3>Partition Key Strategy</h3>
+  <p>
+    Contact events use key format <code>{apiDomain}:{userId}</code>. This ensures all events for a given
+    user within a tenant land on the same partition, maintaining per-user ordering.
+  </p>
+</section>
+
+
+<!-- 12. PROJECT STRUCTURE -->
+<section id="project-structure">
+  <h2><span class="num">12</span> Project Structure</h2>
+
+  <pre><code>hike-contact-service/
+|-- pom.xml
+|-- Dockerfile
+|-- README.md
+|-- AGENTS.md
++-- src/
+    |-- main/
+    |   |-- java/com/hike/contact/
+    |   |   |-- <span class="fn">HikeContactServiceApplication.java</span>
+    |   |   |-- config/
+    |   |   |   |-- <span class="type">AppProperties.java</span>         <span class="cm"># @ConfigurationProperties</span>
+    |   |   |   |-- <span class="type">MasterDataSourceConfig.java</span> <span class="cm"># Master DB beans</span>
+    |   |   |   |-- <span class="type">TenantDataSourceConfig.java</span> <span class="cm"># Tenant routing beans</span>
+    |   |   |   |-- <span class="type">RedisConfig.java</span>            <span class="cm"># Redis + Caffeine</span>
+    |   |   |   |-- <span class="type">KafkaConfig.java</span>            <span class="cm"># Consumer factory + topics</span>
+    |   |   |   +-- <span class="type">WebMvcConfig.java</span>           <span class="cm"># TenantInterceptor for /v1/**</span>
+    |   |   |-- constants/
+    |   |   |   +-- <span class="type">ContactProperties.java</span>      <span class="cm"># 15 bitmask flags + utilities</span>
+    |   |   |-- controller/
+    |   |   |   |-- <span class="type">ContactController.java</span>      <span class="cm"># 6 endpoints</span>
+    |   |   |   +-- <span class="type">AdminController.java</span>        <span class="cm"># Cache invalidation</span>
+    |   |   |-- dto/
+    |   |   |   |-- request/                    <span class="cm"># ContactItem, SyncContactsRequest, ResolveRequest, AddContactRequest</span>
+    |   |   |   +-- response/                   <span class="cm"># 14 response record types (ContactEntry, ContactListResponse, ReverseContact, ...)</span>
+    |   |   |-- exception/
+    |   |   |   |-- <span class="type">GlobalExceptionHandler.java</span> <span class="cm"># @RestControllerAdvice</span>
+    |   |   |   |-- <span class="type">TenantNotFoundException.java</span>
+    |   |   |   +-- <span class="type">TenantInactiveException.java</span>
+    |   |   |-- health/
+    |   |   |   +-- <span class="type">ServiceHealthIndicator.java</span> <span class="cm"># Redis + Master DB health</span>
+    |   |   |-- kafka/
+    |   |   |   |-- consumer/<span class="type">UserRegisteredConsumer.java</span>
+    |   |   |   |-- event/<span class="type">ContactEvent.java</span>, <span class="type">UserRegisteredEvent.java</span>
+    |   |   |   +-- producer/<span class="type">ContactEventProducer.java</span>
+    |   |   |-- master/
+    |   |   |   |-- entity/<span class="type">ConnectionConfig.java</span>
+    |   |   |   +-- repository/<span class="type">ConnectionConfigRepository.java</span>
+    |   |   |-- service/
+    |   |   |   |-- <span class="type">ContactSyncService.java</span>     <span class="cm"># Core sync + updates + delete</span>
+    |   |   |   |-- <span class="type">ContactDiscoverService.java</span> <span class="cm"># "Who added you"</span>
+    |   |   |   |-- <span class="type">ContactUpgradeService.java</span>  <span class="cm"># Auto-upgrade on registration</span>
+    |   |   |   +-- <span class="type">PhoneHashCacheService.java</span>  <span class="cm"># Redis MGET resolution</span>
+    |   |   |-- tenant/
+    |   |   |   |-- context/<span class="type">TenantContext.java</span>, <span class="type">TenantInterceptor.java</span>
+    |   |   |   |-- entity/<span class="type">Contact.java</span>, <span class="type">UserPhonebook.java</span>, <span class="type">UserPhonebookId.java</span>
+    |   |   |   |-- repository/<span class="type">ContactRepository.java</span>, <span class="type">UserPhonebookRepository.java</span>
+    |   |   |   +-- routing/<span class="type">TenantDataSourceManager.java</span>, <span class="type">TenantRoutingDataSource.java</span>
+    |   |   +-- util/
+    |   |       +-- <span class="type">SyncTokenUtil.java</span>          <span class="cm"># Base64 encode/decode</span>
+    |   +-- resources/
+    |       |-- application.yml
+    |       |-- application-staging.yml
+    |       |-- application-prod.yml
+    |       +-- db/migration/
+    |           |-- master/V1__create_connection_config.sql
+    |           +-- tenant/V1__create_user_phonebook.sql, V2__create_contacts.sql
+    +-- test/
+        |-- java/com/hike/contact/
+        |   |-- <span class="type">HikeContactServiceApplicationTest.java</span>  <span class="cm"># Context load</span>
+        |   |-- constants/<span class="type">ContactPropertiesTest.java</span>       <span class="cm"># 16 bitmask tests</span>
+        |   |-- controller/<span class="type">ContactControllerTest.java</span>      <span class="cm"># MockMvc integration</span>
+        |   |-- service/<span class="type">ContactSyncServiceTest.java</span>        <span class="cm"># Mockito unit tests</span>
+        |   +-- util/<span class="type">SyncTokenUtilTest.java</span>               <span class="cm"># Encode/decode tests</span>
+        +-- resources/application.yml                       <span class="cm"># H2 in MySQL mode</span></code></pre>
+</section>
+
+
+<!-- 13. CONFIG -->
+<section id="config">
+  <h2><span class="num">13</span> Configuration</h2>
+
+  <h3>Environment Variables</h3>
+  <table>
+    <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+    <tr><td><code>MASTER_DB_HOST</code></td><td>localhost</td><td>Master database host</td></tr>
+    <tr><td><code>MASTER_DB_PORT</code></td><td>3306</td><td>Master database port</td></tr>
+    <tr><td><code>MASTER_DB_NAME</code></td><td>hike_master</td><td>Master database name</td></tr>
+    <tr><td><code>MASTER_DB_USERNAME</code></td><td>root</td><td>Master database username</td></tr>
+    <tr><td><code>MASTER_DB_PASSWORD</code></td><td>root</td><td>Master database password</td></tr>
+    <tr><td><code>REDIS_HOST</code></td><td>localhost</td><td>Redis server host</td></tr>
+    <tr><td><code>REDIS_PORT</code></td><td>6379</td><td>Redis server port</td></tr>
+    <tr><td><code>REDIS_PASSWORD</code></td><td><em>empty</em></td><td>Redis authentication password</td></tr>
+    <tr><td><code>KAFKA_BOOTSTRAP_SERVERS</code></td><td>localhost:9092</td><td>Kafka broker addresses</td></tr>
+    <tr><td><code>TENANT_POOL_MAX</code></td><td>20</td><td>Max HikariCP pool size per tenant</td></tr>
+    <tr><td><code>TENANT_POOL_MIN</code></td><td>5</td><td>Min idle connections per tenant</td></tr>
+    <tr><td><code>SERVER_PORT</code></td><td>8080</td><td>Application HTTP port</td></tr>
+  </table>
+
+  <h3>Application Properties</h3>
+  <pre><code><span class="cm"># contact-service.sync</span>
+max-contacts-per-request: <span class="num">5000</span>   <span class="cm"># Max contacts in a single sync request</span>
+batch-size:              <span class="num">500</span>    <span class="cm"># DB batch size for upserts</span>
+async-threshold:         <span class="num">5000</span>   <span class="cm"># Above this, /upload returns 202 Accepted</span>
+
+<span class="cm"># contact-service.cache</span>
+phone-hash-ttl-hours:      <span class="num">2</span>    <span class="cm"># Redis TTL for phone hash -> userId</span>
+tenant-config-ttl-minutes: <span class="num">5</span>    <span class="cm"># Redis TTL for tenant connection config</span>
+
+<span class="cm"># contact-service.kafka.topic</span>
+user-registered: <span class="str">user-registered</span>  <span class="cm"># Topic for new user registration events</span>
+contact-events:  <span class="str">contact-events</span>   <span class="cm"># Topic for contact change notifications</span></code></pre>
+
+  <h3>JPA Tuning</h3>
+  <pre><code><span class="cm"># Hibernate batching (reduces round-trips for bulk upserts)</span>
+hibernate.jdbc.batch_size: <span class="num">500</span>
+hibernate.order_inserts:   <span class="kw">true</span>
+hibernate.order_updates:   <span class="kw">true</span>
+
+<span class="cm"># open-in-view disabled (prevents lazy loading in controllers)</span>
+spring.jpa.open-in-view: <span class="kw">false</span></code></pre>
+</section>
+
+
+<!-- 14. DEPLOYMENT -->
+<section id="deployment">
+  <h2><span class="num">14</span> Deployment &amp; Profiles</h2>
+
+  <h3>Docker</h3>
+  <pre><code><span class="cm"># Multi-stage build: Maven -> JRE 21</span>
+docker build -t hike-contact-service .
+docker run -p 8080:8080 \
+  -e MASTER_DB_HOST=host.docker.internal \
+  -e REDIS_HOST=host.docker.internal \
+  -e KAFKA_BOOTSTRAP_SERVERS=host.docker.internal:9092 \
+  -e SPRING_PROFILES_ACTIVE=staging \
+  hike-contact-service</code></pre>
+
+  <h3>Profiles</h3>
+  <table>
+    <tr><th>Profile</th><th>Tenant Pool</th><th>Kafka Security</th><th>Logging</th><th>Use Case</th></tr>
+    <tr><td><code>default</code></td><td>max=20, min=5</td><td>None</td><td>INFO</td><td>Local development</td></tr>
+    <tr><td><code>staging</code></td><td>max=10, min=2</td><td>SASL_SSL</td><td>DEBUG for com.hike</td><td>Staging / QA</td></tr>
+    <tr><td><code>prod</code></td><td>max=50, min=10</td><td>SASL_SSL</td><td>WARN for Hibernate</td><td>Production</td></tr>
+  </table>
+
+  <h3>Virtual Threads</h3>
+  <div class="info-box blue">
+    <div class="label">Java 21 Feature</div>
+    <p><code>spring.threads.virtual.enabled=true</code> &mdash; all Spring MVC request handling uses virtual threads.
+       This allows handling tens of thousands of concurrent I/O-bound requests (Redis, MySQL, Kafka)
+       without tuning platform thread pools. Each virtual thread costs ~1KB of memory vs ~1MB for platform threads.</p>
+  </div>
+
+  <h3>Graceful Shutdown</h3>
+  <ul>
+    <li><code>server.shutdown=graceful</code> with 30-second timeout</li>
+    <li><code>TenantDataSourceManager.@PreDestroy</code> closes all HikariCP pools</li>
+    <li>Kafka consumer group rebalance handles in-flight messages</li>
+  </ul>
+</section>
+
+
+<!-- 15. TESTING -->
+<section id="testing">
+  <h2><span class="num">15</span> Testing Strategy</h2>
+
+  <table>
+    <tr><th>Test Class</th><th>Type</th><th>Tests</th><th>What It Covers</th></tr>
+    <tr>
+      <td><code>ContactPropertiesTest</code></td>
+      <td>Unit</td>
+      <td>16</td>
+      <td>Bitmask has/set/clear/hasAny/hasNone, bit overlap detection, composites</td>
+    </tr>
+    <tr>
+      <td><code>SyncTokenUtilTest</code></td>
+      <td>Unit</td>
+      <td>10</td>
+      <td>Encode/decode round-trip, null/empty/garbage input, now() freshness</td>
+    </tr>
+    <tr>
+      <td><code>ContactSyncServiceTest</code></td>
+      <td>Unit (Mockito)</td>
+      <td>4</td>
+      <td>Matched/unmatched handling, self-contact skip, delete all, events</td>
+    </tr>
+    <tr>
+      <td><code>ContactControllerTest</code></td>
+      <td>Integration (MockMvc)</td>
+      <td>4</td>
+      <td>POST /sync 200, missing header 400, empty contacts 400, DELETE 204</td>
+    </tr>
+    <tr>
+      <td><code>HikeContactServiceApplicationTest</code></td>
+      <td>Integration</td>
+      <td>1</td>
+      <td>Spring context loads with mocked externals</td>
+    </tr>
+  </table>
+
+  <h3>Test Infrastructure</h3>
+  <ul>
+    <li><strong>H2 in MySQL mode</strong> &mdash; <code>jdbc:h2:mem:testmaster;MODE=MySQL</code> for master DB</li>
+    <li><strong>Mocked externals</strong> &mdash; Redis, Kafka, TenantDataSourceManager are <code>@MockBean</code>'d</li>
+    <li><strong>TenantInterceptor mock</strong> &mdash; returns <code>true</code> from <code>preHandle()</code></li>
+    <li><strong>All DTOs are Java records</strong> &mdash; immutable, serialization-safe, no setup needed</li>
+  </ul>
+
+  <pre><code><span class="cm"># Run all 34 tests</span>
+JAVA_HOME=/path/to/jdk21 mvn test
+
+<span class="cm"># Run specific test class</span>
+mvn test -Dtest=ContactPropertiesTest
+
+<span class="cm"># Run with coverage report</span>
+mvn test jacoco:report</code></pre>
+</section>
+
+
+<!-- 16. DECISIONS -->
+<section id="decisions">
+  <h2><span class="num">16</span> Key Design Decisions</h2>
+
+  <h3>Decision 1: No phone_directory table</h3>
+  <div class="info-box blue">
+    <div class="label">Rationale</div>
+    <p>The auth service owns the phone hash &rarr; userId mapping. The contact service only needs a
+       <strong>read-through cache</strong> in Redis, populated by USER_REGISTERED events. This avoids
+       duplicating data and keeps the contact service focused on the contact graph.</p>
+  </div>
+
+  <h3>Decision 2: Sync token from updated_at (no separate table)</h3>
+  <div class="info-box blue">
+    <div class="label">Rationale</div>
+    <p>The sync token is simply <code>base64(epoch_millis)</code> from <code>Instant.now()</code>. The
+       incremental update query uses <code>WHERE updated_at &gt; :since</code> on the contacts table.
+       This eliminates the need for a <code>contact_sync_state</code> table and its associated write
+       amplification on every sync.</p>
+  </div>
+
+  <h3>Decision 3: Bidirectional rows (not a join table)</h3>
+  <div class="info-box blue">
+    <div class="label">Rationale</div>
+    <p>Storing two rows per relationship (forward + backward) costs 2x storage but enables O(1) partition
+       lookups in both directions. A single row with a join would require cross-partition queries for
+       "who added me?" lookups, which don't scale with KEY partitioning.</p>
+  </div>
+
+  <h3>Decision 4: Generated column for unique constraint</h3>
+  <div class="info-box blue">
+    <div class="label">Rationale</div>
+    <p>MySQL can't use expressions in unique keys. The <code>is_forward</code> generated column
+       (<code>properties &amp; 1</code>) is STORED so it can participate in the unique key
+       <code>(user_id, contact_user_id, is_forward)</code>. This allows <code>ON DUPLICATE KEY UPDATE</code>
+       to work correctly for both forward and backward entries on the same user pair.</p>
+  </div>
+
+  <h3>Decision 5: Native SQL for bitwise operations</h3>
+  <div class="info-box blue">
+    <div class="label">Rationale</div>
+    <p>Hibernate's HQL/JPQL parser doesn't support the <code>&amp;</code> and <code>|</code> bitwise operators.
+       All repository queries involving bitmask operations use <code>nativeQuery = true</code> to leverage
+       MySQL's native bitwise support. DB portability is sacrificed for correctness, since the bitmask
+       pattern is fundamental to the data model.</p>
+  </div>
+
+  <h3>Decision 6: Database-per-tenant isolation</h3>
+  <div class="info-box blue">
+    <div class="label">Rationale</div>
+    <p>Separate databases per tenant provide the strongest isolation: independent backup/restore,
+       independent scaling, no shared resource contention. The <code>TenantDataSourceManager</code> handles
+       dynamic pool creation and idle eviction. The trade-off is more connection pools, mitigated by the
+       30-minute idle eviction policy.</p>
+  </div>
+
+  <h3>Decision 7: Soft-delete via bitmask</h3>
+  <div class="info-box blue">
+    <div class="label">Rationale</div>
+    <p>Setting the <code>IS_DELETED</code> bit (1024) instead of deleting rows allows: (a) incremental
+       sync to report removed contacts via <code>GET /updates</code>, (b) audit trail, and (c) potential
+       un-delete. The <code>updated_at</code> timestamp auto-updates on soft-delete, making it visible
+       in incremental queries.</p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<div style="border-top: 1px solid var(--border); padding-top: 24px; margin-top: 60px; text-align: center; color: var(--text-muted); font-size: 0.85em;">
+  <p>Hike Contact Service &mdash; Technical Design Document</p>
+  <p>Last updated: April 2026 &middot; Java 21 &middot; Spring Boot 3.3.4 &middot; 34 tests passing</p>
+</div>
+
+</div>
+</body>
+</html>
